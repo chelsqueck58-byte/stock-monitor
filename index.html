@@ -337,10 +337,21 @@ function catalystRows(category) {
     // are unreliable to parse and would show as blank/wrong in the Date column).
     // It still shows on each ticker's card (🎯 line) elsewhere on the site.
   }
-  rows.sort((a, b) => a.days - b.days || a.id.localeCompare(b.id));
+  // Dated market/macro/regulatory events from the Asia-EM strategy calendar (next 2 weeks).
+  ((REFCAL && REFCAL.items) || []).forEach(e => {
+    const d = daysTo(e.date);
+    if (d == null || d < 0 || d > 14) return;
+    if (category) return;   // sector tabs list only that sector's tickers
+    const ev = e.event.toLowerCase();
+    if (e.type === "Earnings" && rows.some(r => r.earn && r.date === e.date && ev.includes(String(r.label).toLowerCase().split(" ")[0]))) return;
+    rows.push({ id: "", label: e.region || "", date: e.date, days: d, event: e.event, focus: e.why || "",
+      prev: null, prevLabel: "", earn: e.type === "Earnings", kind: e.type, est: !e.confirmed });
+  });
+  rows.sort((a, b) => a.days - b.days || (a.id || "~").localeCompare(b.id || "~"));
   return rows;
 }
 let KEYNEWS = null;
+let REFCAL = null;
 // Summary tab only: the big stories of the last two weeks. "reported" = a reputable
 // outlet says it is in progress / from sources, not confirmed by the companies.
 function renderKeyNews(category) {
@@ -369,16 +380,16 @@ function renderCatalystsTable(category) {
   if (STALE) { el.innerHTML = ""; return; }
   const rows = catalystRows(category);
   if (!rows.length) { el.innerHTML = ""; return; }
-  const trs = rows.map(r => `<tr onclick="goTo('${r.id}')">
-    <td class="ct-tk"><b>${r.id}</b> <span class="muted">${r.label}</span></td>
+  const trs = rows.map(r => `<tr${r.id ? ` onclick="goTo('${r.id}')"` : ""}>
+    <td class="ct-tk">${r.id ? `<b>${r.id}</b> <span class="muted">${r.label}</span>` : `<span class="muted">${esc(r.label)}</span>`}</td>
     <td class="ct-dt">${r.date ? `${r.date} <span class="muted">(${r.days}d)</span>` : '<span class="muted">—</span>'}</td>
     <td class="ct-tx">
-      <div class="ct-event">${r.earn ? `<b class="e">${esc(r.event)}</b>` : esc(r.event)}</div>
+      <div class="ct-event">${r.kind ? `<span class="kn-cat${r.kind === "Macro" ? " macro" : ""}">${esc(r.kind)}</span> ` : ""}${r.earn ? `<b class="e">${esc(r.event)}</b>` : esc(r.event)}${r.est ? ` <span class="muted">(est.)</span>` : ""}</div>
       ${r.focus ? `<div class="ct-focus">🎯 ${esc(r.focus)}</div>` : ""}
       ${prevPerfBlock(r.prev, r.prevLabel)}
     </td>
   </tr>`).join("");
-  el.innerHTML = `<div class="ct-head">📅 Catalysts — next 2 weeks (event · investor focus · prev performance & why)</div>
+  el.innerHTML = `<div class="ct-head">📅 Catalysts — next 2 weeks (earnings · product/events · regulatory · macro)</div>
     <table class="ct-table"><thead><tr><th>Ticker</th><th>Date</th><th>Event / Focus / Prev Performance</th></tr></thead><tbody>${trs}</tbody></table>`;
 }
 
@@ -786,8 +797,13 @@ function load() {
     .then(res => res.json())
     .catch(() => ({}));
 
-  Promise.all([dataPromise, movesPromise, keyNewsPromise])
-    .then(([data, moves, keyNews]) => {
+  const refCalPromise = fetch("./ref-calendar.json?t=" + Date.now(), { cache: "no-store" })
+    .then(res => res.json())
+    .catch(() => ({}));
+
+  Promise.all([dataPromise, movesPromise, keyNewsPromise, refCalPromise])
+    .then(([data, moves, keyNews, refCal]) => {
+      REFCAL = refCal;
       console.log("data loaded:", data.instruments.length);
       DATA = data;
       MOVES = moves;
