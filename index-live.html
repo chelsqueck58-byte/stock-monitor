@@ -286,7 +286,7 @@ function renderIdeas(category) {
   el.innerHTML = html || `<div class="ideas-head">No confirmed entries right now — cash is a position.</div>`;
 }
 
-// Consolidated ticker-by-ticker catalyst table for the next 30 days — reuses
+// Consolidated ticker-by-ticker catalyst table for the next 2 weeks — reuses
 // fields already on each instrument (fund.next_earnings/ex_div, events, catalyst)
 // so this costs nothing extra to pull; it's purely a different view of data.json.
 function prevPerfBlock(prev, label) {
@@ -311,7 +311,7 @@ function catalystRows(category) {
     const f = inst.fund || {};
     if (f.next_earnings) {
       const d = daysTo(f.next_earnings);
-      if (d != null && d >= 0 && d <= 30) {
+      if (d != null && d >= 0 && d <= 14) {
         const focus = inst.earn ? inst.earn.split(/\s*Sources?:/i)[0].replace(/\((https?:[^)]+)\)/g, "").trim() : "";
         rows.push({ id: inst.id, label: inst.label, date: f.next_earnings, days: d,
           event: "Earnings", focus, prev: inst.prev_earnings, prevLabel: "Last earnings", earn: true });
@@ -319,14 +319,14 @@ function catalystRows(category) {
     }
     if (f.ex_div) {
       const d = daysTo(f.ex_div);
-      if (d != null && d >= 0 && d <= 30) {
+      if (d != null && d >= 0 && d <= 14) {
         rows.push({ id: inst.id, label: inst.label, date: f.ex_div, days: d,
           event: "Ex-dividend", focus: "", prev: null, prevLabel: "", earn: false });
       }
     }
     (inst.events || []).forEach(e => {
       const d = daysTo(e.date);
-      if (d != null && d >= 0 && d <= 30) {
+      if (d != null && d >= 0 && d <= 14) {
         rows.push({ id: inst.id, label: inst.label, date: e.date, days: d,
           event: e.event, focus: "", prev: e.prev_reaction, prevLabel: "Last time", earn: false });
       }
@@ -378,7 +378,7 @@ function renderCatalystsTable(category) {
       ${prevPerfBlock(r.prev, r.prevLabel)}
     </td>
   </tr>`).join("");
-  el.innerHTML = `<div class="ct-head">📅 Catalysts — next 30 days (event · investor focus · prev performance & why)</div>
+  el.innerHTML = `<div class="ct-head">📅 Catalysts — next 2 weeks (event · investor focus · prev performance & why)</div>
     <table class="ct-table"><thead><tr><th>Ticker</th><th>Date</th><th>Event / Focus / Prev Performance</th></tr></thead><tbody>${trs}</tbody></table>`;
 }
 
